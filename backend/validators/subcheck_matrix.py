@@ -478,7 +478,7 @@ def build_executive_summary(
     bundle_name: str,
     uen: Optional[str],
     entity_type: str,
-    overall_verdict: str,
+    overall_verdict: Optional[str],
     passed_count: int,
     total_count: int,
     findings: List[ValidationFinding],
@@ -488,7 +488,8 @@ def build_executive_summary(
 ) -> Dict[str, Any]:
     """Assembles an executive validation summary for display and reporting."""
     compliance_pct = round((passed_count / max(total_count, 1)) * 100, 1)
-    is_pass = overall_verdict.upper() == "PASS"
+    verdict_upper = (overall_verdict or "PENDING").upper()
+    is_pass = verdict_upper == "PASS"
 
     high_findings = [f for f in findings if f.severity == Priority.HIGH]
     med_findings = [f for f in findings if f.severity == Priority.MEDIUM]
@@ -505,7 +506,7 @@ def build_executive_summary(
     else:
         risk_tier = "High Risk / Action Required" if len(high_findings) > 0 else "Medium Risk / Review Required"
         narrative = (
-            f"Automated policy validation for '{bundle_name}' concluded with verdict {overall_verdict.upper()} "
+            f"Automated policy validation for '{bundle_name}' concluded with verdict {verdict_upper} "
             f"({passed_count}/{total_count} checks passed, {compliance_pct}% compliance score). "
             f"A total of {len(high_findings)} high-priority policy findings and {len(med_findings)} medium-priority observations were flagged "
             f"requiring mandatory remediation before account operationalization."

@@ -25,9 +25,11 @@ class Settings(BaseSettings):
     MAX_PAGES_PER_DOC: int = 6
 
     # Credentials are deliberately empty by default. The app refuses to start
-    # without a password rather than falling back to a value baked into source.
+    # without at least one configured admin password rather than falling back to
+    # a value baked into source.
     AUTH_USERNAME: str = "admin"
     AUTH_PASSWORD: str = ""
+    AUTH_ADMINS: dict[str, str] = {}
 
     # Where the SQLite database and uploaded documents live. Leave unset for a
     # local ./data directory; point it at a mounted disk (e.g. /var/data) to
@@ -53,16 +55,24 @@ class Settings(BaseSettings):
     def db_path(self) -> Path:
         return self.data_dir / "kyc.db"
 
+    def get_admins(self) -> dict[str, str]:
+        """Return configured admin username -> password mapping."""
+        if self.AUTH_ADMINS:
+            return {k.strip(): v for k, v in self.AUTH_ADMINS.items() if k.strip() and v}
+        if self.AUTH_USERNAME and self.AUTH_PASSWORD:
+            return {self.AUTH_USERNAME.strip(): self.AUTH_PASSWORD}
+        return {}
+
 
 settings = Settings()
 
 
 def check_required() -> None:
     """Fail fast on a misconfigured deploy instead of booting insecurely."""
-    if not settings.AUTH_PASSWORD:
+    if not settings.get_admins():
         raise RuntimeError(
-            "AUTH_PASSWORD is not set. Set it as an environment variable "
-            "(or in .env for local development) before starting the app."
+            "No admin credentials configured. Set AUTH_ADMINS or AUTH_PASSWORD as an "
+            "environment variable (or in .env for local development) before starting the app."
         )
 
 

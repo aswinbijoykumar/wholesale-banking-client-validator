@@ -73,9 +73,10 @@ PUBLIC_API = {"/api/login", "/api/health", "/api/me"}
 @app.get("/api/me")
 def me(request: Request) -> dict:
     token = request.cookies.get(auth.COOKIE_NAME)
-    if not auth.is_valid(token):
+    user = auth.get_session_user(token)
+    if not user:
         raise HTTPException(401, "Not authenticated")
-    return {"username": settings.AUTH_USERNAME}
+    return {"username": user}
 
 
 @app.middleware("http")
@@ -183,12 +184,12 @@ def _bundle_payload(conn, row) -> dict:
                 last_run_dict["executive_summary"] = json.loads(last_run_dict["executive_summary_json"])
             except Exception:
                 last_run_dict["executive_summary"] = None
-        if not last_run_dict.get("executive_summary"):
+        if not last_run_dict.get("executive_summary") and last_run_dict.get("overall_verdict"):
             last_run_dict["executive_summary"] = build_executive_summary(
                 bundle_name=row["name"],
                 uen=row["uen"],
                 entity_type=row["entity_type"],
-                overall_verdict=last_run_dict.get("overall_verdict", "PASS"),
+                overall_verdict=last_run_dict.get("overall_verdict") or "FAIL",
                 passed_count=len([r for r in results_list if r.get("verdict") == "PASS"]),
                 total_count=len(results_list),
                 findings=parsed_findings_objs,
@@ -250,15 +251,17 @@ def get_rules() -> list:
 # --------------------------------------------------------------------------
 @app.post("/api/login")
 def login(response: Response, username: str = Form(...), password: str = Form(...)) -> dict:
-    if not auth.verify_credentials(username.strip(), password):
+    clean_user = username.strip()
+    if not auth.verify_credentials(clean_user, password):
         raise HTTPException(401, "Invalid username or password")
-    token = auth.create_session()
+    token = auth.create_session(clean_user)
     response.set_cookie(auth.COOKIE_NAME, token, httponly=True, samesite="lax", secure=settings.COOKIE_SECURE)
-    return {"ok": True, "username": settings.AUTH_USERNAME}
+    return {"ok": True, "username": clean_user}
 
 
 @app.post("/api/logout")
-def logout(response: Response) -> dict:
+def logout(request: Request, response: Response) -> dict:
+    auth.drop_session(request.cookies.get(auth.COOKIE_NAME))
     response.delete_cookie(auth.COOKIE_NAME)
     return {"ok": True}
 

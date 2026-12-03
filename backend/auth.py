@@ -13,7 +13,7 @@ import secrets
 from .config import settings
 
 COOKIE_NAME = "kyc_session"
-_sessions: set[str] = set()
+_sessions: dict[str, str] = {}
 
 
 def _const_eq(a: str, b: str) -> bool:
@@ -22,16 +22,28 @@ def _const_eq(a: str, b: str) -> bool:
 
 
 def verify_credentials(username: str, password: str) -> bool:
-    # Both halves always run so the response time does not reveal which failed.
-    user_ok = _const_eq(username, settings.AUTH_USERNAME)
-    pass_ok = _const_eq(password, settings.AUTH_PASSWORD)
-    return user_ok and pass_ok
+    """Verify username/password against configured admins in constant time."""
+    admins = settings.get_admins()
+    matched = False
+    for admin_user, admin_pass in admins.items():
+        # Always evaluate both sides so response time does not reveal which failed.
+        user_ok = _const_eq(username, admin_user)
+        pass_ok = _const_eq(password, admin_pass)
+        if user_ok and pass_ok:
+            matched = True
+    return matched
 
 
-def create_session() -> str:
+def create_session(username: str = "") -> str:
     token = secrets.token_urlsafe(32)
-    _sessions.add(token)
+    _sessions[token] = username or settings.AUTH_USERNAME
     return token
+
+
+def get_session_user(token: str | None) -> str | None:
+    if not token:
+        return None
+    return _sessions.get(token)
 
 
 def is_valid(token: str | None) -> bool:
@@ -39,4 +51,5 @@ def is_valid(token: str | None) -> bool:
 
 
 def drop_session(token: str | None) -> None:
-    _sessions.discard(token)
+    if token:
+        _sessions.pop(token, None)

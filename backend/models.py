@@ -1,7 +1,7 @@
 """Pydantic schemas and models for Wholesale Bank Document Ingestion and Verification."""
 from datetime import date
 from enum import Enum
-from typing import Any, List, Optional
+from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, Field
 
 
